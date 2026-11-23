@@ -6,7 +6,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <ApplicationIcon>Assets\Icons\SNL.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\Icons\Holefish.ico</ApplicationIcon>
     <StartupObject>SubnauticaLauncher.Program</StartupObject>
     <RootNamespace>SubnauticaLauncher</RootNamespace>
     <!-- Keep Properties\AssemblyInfo.cs as the single source of truth for the launcher version. -->

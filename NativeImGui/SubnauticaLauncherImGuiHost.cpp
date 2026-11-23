@@ -201,6 +201,7 @@ static void LoadSelectedIcon(const char* iconName)
 
 static const char* GetIconDisplayName(const char* iconName)
 {
+    if (std::strcmp(iconName, "Holefish.png") == 0) return "Holefish";
     if (std::strcmp(iconName, "SNLIcon.png") == 0) return "Subnautica Mobile Icon";
     if (std::strcmp(iconName, "SNLIconBZ.png") == 0) return "Below Zero Icon";
     if (std::strcmp(iconName, "StalkerTooth.png") == 0) return "Stalker Tooth";
@@ -209,7 +210,7 @@ static const char* GetIconDisplayName(const char* iconName)
     if (std::strcmp(iconName, "Gold.png") == 0) return "Gold";
     if (std::strcmp(iconName, "Titanium.png") == 0) return "Titanium";
     if (std::strcmp(iconName, "Kyanite.png") == 0) return "Kyanite";
-    return "Subnautica Mobile Icon";
+    return "Holefish";
 }
 
 static std::string FindSteamLaunchOptions()
@@ -1454,7 +1455,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
             if (ImGui::IsItemHovered()) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
             if (iconPickerOpen)
             {
-                const char* icons[] = { "SNLIcon.png", "SNLIconBZ.png", "Gold.png", "Titanium.png", "Kyanite.png", "StalkerTooth.png", "HatchingEnzymes.png", "IonCube.png" };
+                const char* icons[] = { "Holefish.png", "SNLIcon.png", "SNLIconBZ.png", "Gold.png", "Titanium.png", "Kyanite.png", "StalkerTooth.png", "HatchingEnzymes.png", "IonCube.png" };
                 for (const char* icon : icons)
                 {
                     bool selected = std::strcmp(iconName, icon) == 0;

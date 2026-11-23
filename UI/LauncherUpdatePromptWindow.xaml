@@ -26,7 +26,7 @@
             </Grid.RowDefinitions>
 
             <StackPanel Grid.Row="0" Orientation="Horizontal">
-                <Image Source="pack://application:,,,/Assets/Icons/SNLIcon.png"
+                <Image Source="pack://application:,,,/Assets/Icons/Holefish.png"
                        Width="28" Height="28" Margin="0,0,12,0"/>
                 <TextBlock x:Name="HeadingText"
                            FontSize="20"

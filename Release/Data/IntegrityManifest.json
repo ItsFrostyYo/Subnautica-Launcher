@@ -1,10 +1,10 @@
 {
-    "version":  "4.2.2.0",
+    "version":  "4.2.3.0",
     "files":  [
                   {
                       "path":  "Data/SNLUpdates.xml",
-                      "size":  25181,
-                      "sha256":  "EF3DCCC6811DD1E139B647FC5D4F3ABCB22D9EBCB1ADFF2B23AD5BE8244CF09B"
+                      "size":  25431,
+                      "sha256":  "9B2AA25394D9184377CCBF80A2C1522AA7103092408C5128F2279273F64B49E4"
                   },
                   {
                       "path":  "Data/SNLUUpdates.xml",
@@ -147,6 +147,16 @@
                       "sha256":  "2B7F3096F70C1117E1950499EC990261F1F23BE1EE0F97D7C2490A9B62337D9D"
                   },
                   {
+                      "path":  "Dependencies/Assets/Icons/Holefish.ico",
+                      "size":  129680,
+                      "sha256":  "C6F2FECC5680CA6D8273423FBB39510BC072C099A6ABD86BF9946C89C5597F28"
+                  },
+                  {
+                      "path":  "Dependencies/Assets/Icons/Holefish.png",
+                      "size":  73201,
+                      "sha256":  "5941F69A71C8F67F185BA644E7D7A8635F15D05590B6DF8529E4330CCD3BE240"
+                  },
+                  {
                       "path":  "Dependencies/Assets/Icons/IonCube.png",
                       "size":  182727,
                       "sha256":  "099B836B5E331CE4977A453A77B62BCC071767E5717F4ED6DA4F0AA7FEBD4A89"
@@ -279,7 +289,7 @@
                   {
                       "path":  "Dependencies/SubnauticaLauncher.ImGuiHost.exe",
                       "size":  986112,
-                      "sha256":  "74B0D7BE616663F9FDFB87A4E9B7C5ACFF58028AB0F2A886C23F97BE4F7C4496"
+                      "sha256":  "D6F44AF8E465102B422A68B58C8038E34D2FAEF1BC98605EA8EEA8DCA782A56D"
                   },
                   {
                       "path":  "Dependencies/System.Buffers.dll",
@@ -358,13 +368,13 @@
                   },
                   {
                       "path":  "SNLUpdater.exe",
-                      "size":  71726542,
-                      "sha256":  "E7DED25DC5AB2A80487814FA347F660307C094F552FD39ACFBAB56DF51B2D3CE"
+                      "size":  71726642,
+                      "sha256":  "5E86FA880B78BE93EDD4BAEC162FF57F9A5996C8C30C37D6009135C38288581D"
                   },
                   {
                       "path":  "SubnauticaLauncher.exe",
-                      "size":  101000858,
-                      "sha256":  "F2D2427824A4CD3A61129F291523378F029A17F3F8986A1F2BEB726713AAAF77"
+                      "size":  101262490,
+                      "sha256":  "AAC1D9BDD3DA6541A9990ABE46FE335A206CA5B2BCB433CE9CE3A924EFE69A45"
                   }
               ]
 }

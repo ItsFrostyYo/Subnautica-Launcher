@@ -13,8 +13,8 @@ public sealed class LauncherVersion : INotifyPropertyChanged
     public string OriginalVersionId { get; set; } = string.Empty;
     public string OriginalVersionDisplayName { get; set; } = string.Empty;
     public string LaunchOptions { get; set; } = string.Empty;
-    public string IconName { get; set; } = "SNLIcon.png";
-    public string IconPath => $"pack://application:,,,/Assets/Icons/{(string.IsNullOrWhiteSpace(IconName) ? "SNLIcon.png" : IconName)}";
+    public string IconName { get; set; } = "Holefish.png";
+    public string IconPath => $"pack://application:,,,/Assets/Icons/{(string.IsNullOrWhiteSpace(IconName) ? "Holefish.png" : IconName)}";
 
     public bool IsSelected
     {

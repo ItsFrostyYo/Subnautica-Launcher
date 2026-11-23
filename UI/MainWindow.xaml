@@ -154,7 +154,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <Image Source="pack://application:,,,/Assets/Icons/SNLIcon.png"
+            <Image Source="pack://application:,,,/Assets/Icons/Holefish.png"
                    Width="16"
                    Height="16"
                    Margin="12,0,8,0"

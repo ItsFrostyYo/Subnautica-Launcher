@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using System.Reflection;
 using WpfFontFamily = System.Windows.Media.FontFamily;
 using WpfImage = System.Windows.Controls.Image;
 using WpfProgressBar = System.Windows.Controls.ProgressBar;
@@ -150,7 +151,13 @@ public sealed class UpdateProgressWindow : Window
             var bitmap = new BitmapImage();
             bitmap.BeginInit();
             bitmap.CacheOption = BitmapCacheOption.OnLoad;
-            bitmap.UriSource = new Uri("pack://application:,,,/Assets/Icons/SNLIcon.png", UriKind.Absolute);
+            string iconName = string.Equals(
+                Assembly.GetEntryAssembly()?.GetName().Name,
+                "SNLUpdater",
+                StringComparison.OrdinalIgnoreCase)
+                ? "SNLIcon.png"
+                : "Holefish.png";
+            bitmap.UriSource = new Uri($"pack://application:,,,/Assets/Icons/{iconName}", UriKind.Absolute);
             bitmap.EndInit();
             bitmap.Freeze();
             return new WpfImage

@@ -327,7 +327,7 @@ public static class ImGuiAddVersionWindow
         public string VersionId { get; init; } = string.Empty;
         public string DetectedDisplayName { get; init; } = string.Empty;
         public string LaunchOptions { get; init; } = string.Empty;
-        public string IconName { get; init; } = "SNLIcon.png";
+        public string IconName { get; init; } = "Holefish.png";
         public int? WindowLeft { get; init; }
         public int? WindowTop { get; init; }
         public LauncherVersion? EditingVersion { get; init; }
