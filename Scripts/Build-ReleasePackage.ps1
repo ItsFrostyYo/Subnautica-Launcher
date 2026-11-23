@@ -80,6 +80,12 @@ function Copy-ManifestVerified([string]$sourcePath, [string]$destinationDirector
     }
 }
 
+function Convert-ToUtf8Lf([string]$path) {
+    $text = [System.IO.File]::ReadAllText($path)
+    $text = $text.Replace("`r`n", "`n").Replace("`r", "`n")
+    [System.IO.File]::WriteAllText($path, $text, [System.Text.UTF8Encoding]::new($false))
+}
+
 function New-IntegrityManifest([string]$packageDirectory, [string]$outputPath, [string]$version) {
     $outputFullPath = [System.IO.Path]::GetFullPath($outputPath)
     $packagePrefix = [System.IO.Path]::GetFullPath($packageDirectory).TrimEnd([System.IO.Path]::DirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
@@ -99,7 +105,7 @@ function New-IntegrityManifest([string]$packageDirectory, [string]$outputPath, [
         version = $version
         files = $files
     }
-    $json = $manifest | ConvertTo-Json -Depth 5
+    $json = ($manifest | ConvertTo-Json -Depth 5).Replace("`r`n", "`n").Replace("`r", "`n")
     [System.IO.File]::WriteAllText($outputPath, $json, [System.Text.UTF8Encoding]::new($false))
 }
 
@@ -130,6 +136,7 @@ Copy-Item -LiteralPath (Join-Path $launcherPublishRoot "SubnauticaLauncher.exe")
 Copy-Item -LiteralPath (Join-Path $updaterPublishRoot "SNLUpdater.exe") -Destination $releaseRoot -Force
 Copy-Item -LiteralPath (Join-Path $launcherPublishRoot "Dependencies") -Destination (Join-Path $releaseRoot "Dependencies") -Recurse -Force
 Copy-Item -LiteralPath (Join-Path $repoRoot "README.md") -Destination $releaseRoot -Force
+Convert-ToUtf8Lf (Join-Path $releaseRoot "README.md")
 $dependencyArchive = Join-Path $releaseRoot "Dependencies.zip"
 Compress-Archive -Path (Join-Path $releaseRoot "Dependencies\*") -DestinationPath $dependencyArchive -CompressionLevel Optimal -Force
 
@@ -146,6 +153,8 @@ if ($updaterManifestVersion -ne $updaterVersion) {
 
 Set-ManifestFiles $launcherManifest @("SubnauticaLauncher.exe", "Dependencies.zip", "Data/IntegrityManifest.json", "Data/SNLUpdates.xml", "Data/SNLUUpdates.xml", "README.md")
 Set-ManifestFiles $updaterManifest @("SNLUpdater.exe")
+Convert-ToUtf8Lf $launcherManifest
+Convert-ToUtf8Lf $updaterManifest
 Copy-ManifestVerified $launcherManifest $releaseDataRoot
 Copy-ManifestVerified $updaterManifest $releaseDataRoot
 # Keep release-root feed mirrors so installed 4.0.3 clients can discover the
@@ -158,6 +167,7 @@ Copy-Item -LiteralPath (Join-Path $releaseRoot "Dependencies") -Destination (Joi
 Copy-ManifestVerified $launcherManifest $packageDataRoot
 Copy-ManifestVerified $updaterManifest $packageDataRoot
 Copy-Item -LiteralPath (Join-Path $releaseRoot "README.md") -Destination $packageRoot -Force
+Convert-ToUtf8Lf (Join-Path $packageRoot "README.md")
 New-Item -ItemType Directory -Path (Join-Path $packageRoot "Plugins"), (Join-Path $packageRoot "Logs") -Force | Out-Null
 
 $integrityManifest = Join-Path $packageDataRoot "IntegrityManifest.json"

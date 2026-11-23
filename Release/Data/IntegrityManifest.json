@@ -3,13 +3,13 @@
     "files":  [
                   {
                       "path":  "Data/SNLUpdates.xml",
-                      "size":  25431,
-                      "sha256":  "9B2AA25394D9184377CCBF80A2C1522AA7103092408C5128F2279273F64B49E4"
+                      "size":  24982,
+                      "sha256":  "92B91D73708743D63B32CD0A7D9F57137680CD18A88EF07846E941CA1498EC78"
                   },
                   {
                       "path":  "Data/SNLUUpdates.xml",
-                      "size":  372,
-                      "sha256":  "AEBD761AA11C92E49B4629F64114331637183AF7126511F47DC73595520571C4"
+                      "size":  358,
+                      "sha256":  "CC52DA7C72C14182C26B2EBA86ACEA607BC58B93F9A7A766175085F2A4D11AE1"
                   },
                   {
                       "path":  "Dependencies/Assets/Backgrounds/Arcitect Facility.png",
@@ -289,7 +289,7 @@
                   {
                       "path":  "Dependencies/SubnauticaLauncher.ImGuiHost.exe",
                       "size":  986112,
-                      "sha256":  "D6F44AF8E465102B422A68B58C8038E34D2FAEF1BC98605EA8EEA8DCA782A56D"
+                      "sha256":  "01252B82F7C437AFDD94FB5779B67C71139AD40D6A32B53D5FF643197BA896DA"
                   },
                   {
                       "path":  "Dependencies/System.Buffers.dll",
@@ -369,12 +369,12 @@
                   {
                       "path":  "SNLUpdater.exe",
                       "size":  71726642,
-                      "sha256":  "5E86FA880B78BE93EDD4BAEC162FF57F9A5996C8C30C37D6009135C38288581D"
+                      "sha256":  "608C048BDC7B0066118AAEA1F75394FE926BCFCCB642D8606BBD29112CCF66A7"
                   },
                   {
                       "path":  "SubnauticaLauncher.exe",
                       "size":  101262490,
-                      "sha256":  "AAC1D9BDD3DA6541A9990ABE46FE335A206CA5B2BCB433CE9CE3A924EFE69A45"
+                      "sha256":  "B5D8D2C39FEF3E7A1BC28DABE1ECE3F1EFD1E8FBB80B689D13342331B6E80FC7"
                   }
               ]
 }

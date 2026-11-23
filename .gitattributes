@@ -8,3 +8,12 @@
 *.exe binary
 *.zip binary
 Release/SubnauticaLauncher.zip filter=lfs diff=lfs merge=lfs -text
+
+# These files are downloaded from raw GitHub and verified byte-for-byte by
+# IntegrityManifest.json. Git must preserve their packaged line endings.
+Release/Data/SNLUpdates.xml -text
+Release/Data/SNLUUpdates.xml -text
+Release/Data/IntegrityManifest.json -text
+Release/SNLUpdates.xml -text
+Release/SNLUUpdates.xml -text
+Release/README.md -text
