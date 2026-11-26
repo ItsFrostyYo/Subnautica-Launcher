@@ -64,8 +64,10 @@ public partial class MainWindow : Window
         InitializeComponent();
         Version? version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
         LauncherVersionText.Text = $"v{version?.ToString(3) ?? "0.0.0"} By ItsFrostiSR";
-        _versions = new ObservableCollection<LauncherVersion>(_versionStore.Load());
+        _versions = new ObservableCollection<LauncherVersion>(_versionStore.Load(out var recoveredPaths));
         _activeVersionFolder = _config.ActiveVersionFolder;
+        if (_activeVersionFolder is not null && recoveredPaths.TryGetValue(_activeVersionFolder, out string? recoveredActive))
+            _activeVersionFolder = _config.ActiveVersionFolder = recoveredActive;
         _forceSteamLaunch = _config.ForceLaunchWithSteam;
         VersionTiles.ItemsSource = _versions;
         RefreshPluginCards();
@@ -569,6 +571,9 @@ public partial class MainWindow : Window
             {
                 Dispatcher.Invoke(() =>
                 {
+                    if (updated is not null && _activeVersionFolder is not null &&
+                        PathsEqual(version.GameFolder, _activeVersionFolder) && !PathsEqual(version.GameFolder, updated.GameFolder))
+                        SetActiveVersion(updated);
                     _versions.Clear();
                     foreach (LauncherVersion item in _versionStore.Load()) _versions.Add(item);
                     SelectVersion(updated is null ? null : _versions.FirstOrDefault(item => string.Equals(item.GameFolder, updated.GameFolder, StringComparison.OrdinalIgnoreCase)));
@@ -643,31 +648,13 @@ public partial class MainWindow : Window
                 throw new FileNotFoundException("The selected version no longer contains Subnautica.exe.", executable);
 
             SetActiveVersion(_selectedVersion);
-            ProcessStartInfo startInfo;
-            if (SpeedrunningModDetector.IsDetected(launchFolder))
+            var startInfo = new ProcessStartInfo
             {
-                string launchCommand = SpeedrunningModDetector.GetLaunchCommandPath(launchFolder);
-                startInfo = new ProcessStartInfo
-                {
-                    FileName = Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe",
-                    Arguments = string.IsNullOrWhiteSpace(_selectedVersion.LaunchOptions)
-                        ? $"/c \"\"{launchCommand}\"\""
-                        : $"/c \"\"{launchCommand}\" {_selectedVersion.LaunchOptions}\"",
-                    WorkingDirectory = launchFolder,
-                    UseShellExecute = false
-                };
-            }
-            else
-            {
-                startInfo = new ProcessStartInfo
-                {
-                    FileName = executable,
-                    WorkingDirectory = launchFolder,
-                    // Steam owns the argument flow after a forced folder switch.
-                    Arguments = _forceSteamLaunch ? string.Empty : _selectedVersion.LaunchOptions,
-                    UseShellExecute = false
-                };
-            }
+                FileName = executable,
+                WorkingDirectory = launchFolder,
+                Arguments = _forceSteamLaunch ? string.Empty : _selectedVersion.LaunchOptions,
+                UseShellExecute = false
+            };
             Process.Start(startInfo);
             await Task.Delay(300);
             RefreshVersionStatus();
@@ -724,6 +711,9 @@ public partial class MainWindow : Window
 
     private string PrepareLaunchFolder(LauncherVersion version)
     {
+        if (!File.Exists(Path.Combine(version.GameFolder, "Subnautica.exe")))
+            throw new FileNotFoundException("The selected game folder no longer contains Subnautica.exe.", version.GameFolder);
+
         if (!_forceSteamLaunch)
         {
             SN1SteamAppIdFileService.Ensure(version.GameFolder);
@@ -751,14 +741,11 @@ public partial class MainWindow : Window
             if (Directory.Exists(restoredPath))
                 throw new InvalidOperationException($"Cannot restore the active version because '{activeVersion.FolderName}' already exists.");
 
-            SN1SteamAppIdFileService.Remove(activePath);
-            Directory.Move(activePath, restoredPath);
             UpdateVersionFolder(activeVersion, restoredPath);
         }
 
-        SN1SteamAppIdFileService.Remove(version.GameFolder);
-        Directory.Move(version.GameFolder, activePath);
         UpdateVersionFolder(version, activePath);
+        SN1SteamAppIdFileService.Remove(activePath);
         return activePath;
     }
 
@@ -788,6 +775,8 @@ public partial class MainWindow : Window
             throw new InvalidOperationException(error);
 
         version.GameFolder = updatedFolder;
+        if (_activeVersionFolder is not null && PathsEqual(original.GameFolder, _activeVersionFolder))
+            SetActiveVersion(version);
     }
 
     private static bool PathsEqual(string first, string second) =>

@@ -65,7 +65,7 @@ internal static class ImGuiDepotInstallFlow
         object logFilterLock = new();
         int nextPromptId = 0;
         bool installFinished = false;
-        bool installAttemptStarted = false;
+        string? reservedFolderName = null;
         int preallocationCount = 0;
         double lastLoggedProgress = -1;
         DateTime lastLoggedProgressUtc = DateTime.MinValue;
@@ -194,28 +194,41 @@ internal static class ImGuiDepotInstallFlow
         try
         {
             string generatedDisplayName = LauncherVersionNaming.BuildDisplayName(definition.Id, definition.DisplayName);
-            if (store.Load().Any(item =>
-                    string.Equals(item.FolderName, definition.Id, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(item.DisplayName, generatedDisplayName, StringComparison.OrdinalIgnoreCase)))
-                throw new InvalidOperationException("That Subnautica version is already managed by this launcher.");
+            var existing = store.Load();
+            string folder;
+            string displayName;
+            for (int copy = 0; ; copy++)
+            {
+                string suffix = copy == 0 ? string.Empty : $"_{copy}";
+                string folderName = definition.Id + suffix;
+                displayName = generatedDisplayName + suffix;
+                if (existing.Any(item =>
+                    string.Equals(item.FolderName, folderName, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(item.DisplayName, displayName, StringComparison.OrdinalIgnoreCase)))
+                    continue;
+
+                folder = Path.Combine(credentials.InstallCommonPath, folderName);
+                if (!TryReserveInstallDirectory(folder)) continue;
+                reservedFolderName = folderName;
+                break;
+            }
 
             Send("LOG|" + Encode("Starting install..."));
-            installAttemptStarted = true;
             await DepotDownloaderInstallService.InstallAsync(
                 definition,
                 credentials,
+                folder,
                 message => Send("STATUS|" + Encode(message)),
                 ForwardOutput,
                 ForwardProgress,
                 RequestInputAsync,
                 cancellation.Token);
 
-            string folder = Path.Combine(credentials.InstallCommonPath, definition.Id);
             var installedVersion = new LauncherVersion
             {
                 GameFolder = folder,
-                FolderName = definition.Id,
-                DisplayName = generatedDisplayName,
+                FolderName = reservedFolderName,
+                DisplayName = displayName,
                 OriginalVersionId = definition.Id,
                 OriginalVersionDisplayName = definition.DisplayName
             };
@@ -241,8 +254,8 @@ internal static class ImGuiDepotInstallFlow
         catch (OperationCanceledException)
         {
             installFinished = true;
-            string cleanupResult = installAttemptStarted
-                ? await DeletePartialInstallAsync(credentials.InstallCommonPath, definition.Id)
+            string cleanupResult = reservedFolderName is not null
+                ? await DeletePartialInstallAsync(credentials.InstallCommonPath, reservedFolderName)
                 : "Install cancelled.";
             Send("LOG|" + Encode(cleanupResult));
             Send("CANCELLED|" + Encode(cleanupResult));
@@ -250,8 +263,8 @@ internal static class ImGuiDepotInstallFlow
         catch (Exception) when (cancellation.IsCancellationRequested)
         {
             installFinished = true;
-            string cleanupResult = installAttemptStarted
-                ? await DeletePartialInstallAsync(credentials.InstallCommonPath, definition.Id)
+            string cleanupResult = reservedFolderName is not null
+                ? await DeletePartialInstallAsync(credentials.InstallCommonPath, reservedFolderName)
                 : "Install cancelled.";
             Send("LOG|" + Encode(cleanupResult));
             Send("CANCELLED|" + Encode(cleanupResult));
@@ -334,6 +347,18 @@ internal static class ImGuiDepotInstallFlow
                     : $"{remaining.Seconds}s";
         }
     }
+
+    private static bool TryReserveInstallDirectory(string path)
+    {
+        if (CreateDirectory(path, IntPtr.Zero)) return true;
+        int error = System.Runtime.InteropServices.Marshal.GetLastWin32Error();
+        if (error is 80 or 183) return false;
+        throw new System.ComponentModel.Win32Exception(error);
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", EntryPoint = "CreateDirectoryW", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool CreateDirectory(string path, IntPtr securityAttributes);
 
     private static async Task<string> DeletePartialInstallAsync(string commonPath, string folderName)
     {

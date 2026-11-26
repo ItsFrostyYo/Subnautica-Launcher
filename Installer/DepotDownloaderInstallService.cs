@@ -44,14 +44,9 @@ internal static class DepotDownloaderInstallService
         "steam mobile app to confirm your sign in", "steam guard", "check your email"
     ];
 
-    public static async Task InstallAsync(GameVersionDefinition version, DepotInstallCredentials credentials, Action<string> status, Action<string> output, Action<double> progress, Func<string, bool, bool, Task<string?>> requestInput, CancellationToken cancellationToken)
+    public static async Task InstallAsync(GameVersionDefinition version, DepotInstallCredentials credentials, string destination, Action<string> status, Action<string> output, Action<double> progress, Func<string, bool, bool, Task<string?>> requestInput, CancellationToken cancellationToken)
     {
         await EnsureToolAsync(status, cancellationToken);
-        string destination = Path.Combine(credentials.InstallCommonPath, version.Id);
-        if (File.Exists(Path.Combine(destination, "Subnautica.exe")))
-            throw new InvalidOperationException($"'{version.Id}' already exists in the selected Steam library.");
-
-        Directory.CreateDirectory(destination);
         int loginId = CreateUniqueLoginId();
         var startInfo = new ProcessStartInfo { FileName = Executable, WorkingDirectory = ToolRoot, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, CreateNoWindow = true };
         startInfo.ArgumentList.Add("-app"); startInfo.ArgumentList.Add(GameVersionRegistry.Subnautica.SteamAppId.ToString());

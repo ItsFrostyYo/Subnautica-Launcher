@@ -53,7 +53,7 @@ public static class ImGuiModsWindow
             progressWindow.Owner = owner;
             progressWindow.WindowStartupLocation = WindowStartupLocation.CenterOwner;
         }
-        progressWindow.SetDetectedUpdate("Installing Mod Loader");
+        progressWindow.SetDetectedUpdate("Installing Mod Package");
         progressWindow.Show();
         try
         {
@@ -92,9 +92,9 @@ public static class ImGuiModsWindow
         Add(startInfo, "--mod-selected", Encode(selected.GameFolder));
         Add(startInfo, "--mod-status", Encode(snapshot.Status));
         Add(startInfo, "--mod-warning", Encode(snapshot.Warning));
-        Add(startInfo, "--mod-installed", SerializeInstalled(snapshot.InstalledMods));
+        Add(startInfo, "--mod-installed", SerializeMods(snapshot));
         Add(startInfo, "--mod-loaders", SerializeLoaders(snapshot.Loaders));
-        Add(startInfo, "--mod-folder-enabled", snapshot.HasBepInEx && !snapshot.HasSpeedrunningMod ? "1" : "0");
+        Add(startInfo, "--mod-folder-enabled", snapshot.HasBepInEx && !snapshot.HasSnsrModLoader ? "1" : "0");
 
         using Process process = Process.Start(startInfo) ?? throw new InvalidOperationException("The Manage Mods window could not start.");
         ImGuiAddVersionWindow.RegisterHost(process);
@@ -129,8 +129,6 @@ public static class ImGuiModsWindow
                             ModService.RemoveInstalledMod(currentSnapshot, Decode(values[1]));
                         else if (command == "MOD_REMOVE_LOADER" && values.Length == 2)
                             ModService.RemoveLoader(currentSnapshot, Decode(values[1]));
-                        else if (command == "MOD_REMOVE_INCOMPATIBLE")
-                            ModService.RemoveIncompatibleLoaders(currentSnapshot);
                         else if (command == "MOD_INSTALL" && values.Length == 2)
                             await InstallAsync(Decode(values[1]), currentVersion, ownerHandle);
                         else
@@ -163,9 +161,9 @@ public static class ImGuiModsWindow
         Encode(selected.GameFolder),
         Encode(snapshot.Status),
         Encode(snapshot.Warning),
-        Encode(SerializeInstalled(snapshot.InstalledMods)),
+        Encode(SerializeMods(snapshot)),
         Encode(SerializeLoaders(snapshot.Loaders)),
-        snapshot.HasBepInEx && !snapshot.HasSpeedrunningMod ? "1" : "0"));
+        snapshot.HasBepInEx && !snapshot.HasSnsrModLoader ? "1" : "0"));
 
     private static async Task SendProtocolAsync(Process process, string message)
     {
@@ -174,13 +172,10 @@ public static class ImGuiModsWindow
         await process.StandardInput.FlushAsync();
     }
 
-    private static string SerializeInstalled(IEnumerable<InstalledModItem> items) => string.Join('\n', items.Select(item => string.Join('\t',
-        Encode(item.Id),
-        Encode(item.Name),
-        Encode(item.Author),
-        Encode(item.Version),
-        Encode(item.Description),
-        Encode("Remove"))));
+    private static string SerializeMods(ModInstallationSnapshot snapshot) => SerializeLoaders(
+        snapshot.InstalledMods.Select(item => new ModLoaderItem(
+            item.Id, item.Name, item.Author, item.Version, item.Description, true, false, ""))
+        .Concat(snapshot.AvailableMods));
 
     private static string SerializeLoaders(IEnumerable<ModLoaderItem> items) => string.Join('\n', items.Select(item => string.Join('\t',
         Encode(item.Id),

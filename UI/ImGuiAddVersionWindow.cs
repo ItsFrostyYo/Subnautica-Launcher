@@ -120,8 +120,17 @@ public static class ImGuiAddVersionWindow
                     OriginalVersionId = request.EditingVersion.OriginalVersionId,
                     OriginalVersionDisplayName = request.EditingVersion.OriginalVersionDisplayName
                 };
-                if (store.TryUpdate(request.EditingVersion, updated, out string updateError)) onChanged(updated);
-                else WpfMessageBox.Show(updateError, "Subnautica Launcher", MessageBoxButton.OK, MessageBoxImage.Warning);
+                if (store.TrySaveEdit(request.EditingVersion, updated, out string updateError)) onChanged(updated);
+                else
+                {
+                    WpfMessageBox.Show(updateError, "Subnautica Launcher", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    await RunAsync(store, ownerHandle, onChanged, new HostRequest
+                    {
+                        Mode = "edit", EditingVersion = request.EditingVersion, Folder = request.Folder,
+                        DisplayName = updated.DisplayName, FolderName = updated.FolderName,
+                        LaunchOptions = updated.LaunchOptions, IconName = updated.IconName
+                    });
+                }
                 return;
             }
 
@@ -193,15 +202,14 @@ public static class ImGuiAddVersionWindow
             }
 
             GameVersionDefinition identifiedVersion = detected ?? throw new InvalidOperationException("Version detection returned no result.");
-            bool isSpeedrunningMod = SpeedrunningModDetector.IsDetected(gameFolder);
             await RunAsync(store, ownerHandle, onChanged, new HostRequest
             {
                 Mode = "existing",
                 Folder = gameFolder,
-                DisplayName = isSpeedrunningMod ? SpeedrunningModDetector.DisplayName : LauncherVersionNaming.BuildDisplayName(identifiedVersion.Id, identifiedVersion.DisplayName),
-                FolderName = isSpeedrunningMod ? SpeedrunningModDetector.DefaultFolderName : BuildSuggestedFolderName(identifiedVersion.Id),
+                DisplayName = LauncherVersionNaming.BuildDisplayName(identifiedVersion.Id, identifiedVersion.DisplayName),
+                FolderName = BuildSuggestedFolderName(identifiedVersion.Id),
                 VersionId = identifiedVersion.Id,
-                DetectedDisplayName = isSpeedrunningMod ? $"{SpeedrunningModDetector.DisplayName} ({identifiedVersion.DisplayName})" : identifiedVersion.DisplayName
+                DetectedDisplayName = identifiedVersion.DisplayName
             });
             WriteBridgeLog("Detected version: " + identifiedVersion.Id);
                 return;

@@ -674,7 +674,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
         }
         return cards;
     };
-    std::vector<ModWindowCard> installedModCards = parseModCards(modInstalledArgument, false);
+    std::vector<ModWindowCard> installedModCards = parseModCards(modInstalledArgument, true);
     std::vector<ModWindowCard> loaderModCards = parseModCards(modLoadersArgument, true);
     int selectedModVersion = 0;
     for (int index = 0; index < static_cast<int>(modVersions.size()); ++index)
@@ -811,7 +811,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
                     modSelectedPath = Decode(fields[1]);
                     modStatus = Decode(fields[2]);
                     modWarning = Decode(fields[3]);
-                    installedModCards = parseModCards(Decode(fields[4]), false);
+                    installedModCards = parseModCards(Decode(fields[4]), true);
                     loaderModCards = parseModCards(Decode(fields[5]), true);
                     modFolderEnabled = fields[6] == "1";
                     for (int index = 0; index < static_cast<int>(modVersions.size()); ++index)
@@ -920,25 +920,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
             {
                 ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.32f, 0.09f, 0.07f, 0.88f));
                 ImGui::BeginChild("##mod-warning", ImVec2(-1, 82), true);
-                ImGui::PushTextWrapPos(ImGui::GetContentRegionAvail().x - 150.0f);
                 ImGui::TextWrapped("%s", modWarning.c_str());
-                ImGui::PopTextWrapPos();
-                ImGui::SetCursorPos(ImVec2(ImGui::GetWindowWidth() - 145.0f, 24.0f));
-                ImGui::BeginDisabled(modBusy);
-                if (LauncherButton("Remove Conflict", ImVec2(125, 34)))
-                {
-                    pendingModCommand = "MOD_REMOVE_INCOMPATIBLE";
-                    pendingModId.clear();
-                    pendingModName = "incompatible BepInEx and QModManager files";
-                    showModRemovalConfirmation = true;
-                }
-                ImGui::EndDisabled();
                 ImGui::EndChild();
                 ImGui::PopStyleColor();
             }
 
             ImGui::Dummy(ImVec2(0, 2));
-            std::string installedLabel = "Installed (" + std::to_string(installedModCards.size()) + ")";
+            std::string installedLabel = "Mods";
             bool installedTabActive = showInstalledMods;
             if (installedTabActive) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.10f, 0.44f, 0.24f, 0.40f));
             if (LauncherButton((installedLabel + "##installed-mods").c_str(), ImVec2(150, 34))) showInstalledMods = true;
@@ -961,6 +949,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
             for (int index = 0; index < static_cast<int>(cards.size()); ++index)
             {
                 const ModWindowCard& card = cards[index];
+                if (showInstalledMods && (index == 0 || card.installed != cards[index - 1].installed))
+                    ImGui::TextUnformatted(card.installed ? "Installed Mods" : "Available Mods");
                 std::string childId = "##mod-card-" + std::to_string(index) + (showInstalledMods ? "-installed" : "-loader");
                 ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(16.0f / 255.0f, 23.0f / 255.0f, 37.0f / 255.0f, 138.0f / 255.0f));
                 ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(124.0f / 255.0f, 149.0f / 255.0f, 189.0f / 255.0f, 69.0f / 255.0f));

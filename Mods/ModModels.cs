@@ -6,7 +6,7 @@ public enum SubnauticaModEnvironment
     Unknown,
     BepInEx,
     QModManager,
-    SpeedrunningMod
+    SnsrModLoader
 }
 
 public enum ModItemKind
@@ -14,7 +14,7 @@ public enum ModItemKind
     BepInExPlugin,
     QMod,
     UnknownFolder,
-    SpeedrunningMod
+    SnsrPlugin
 }
 
 public sealed record InstalledModItem(
@@ -24,7 +24,8 @@ public sealed record InstalledModItem(
     string Author,
     string Version,
     string Description,
-    string RemovalPath);
+    string RemovalPath,
+    string? PluginId = null);
 
 public sealed record ModLoaderItem(
     string Id,
@@ -41,17 +42,11 @@ public sealed record ModInstallationSnapshot(
     SubnauticaModEnvironment Environment,
     string Status,
     IReadOnlyList<InstalledModItem> InstalledMods,
+    IReadOnlyList<ModLoaderItem> AvailableMods,
     IReadOnlyList<ModLoaderItem> Loaders,
     bool HasBepInEx,
     bool HasQModManager,
-    bool HasSpeedrunningMod,
+    bool HasSnsrModLoader,
     bool HasUnknownModFiles,
     string Warning,
     string BepInExPluginsFolder);
-
-internal sealed record DownloadableModPackage(
-    string Id,
-    string Name,
-    string Version,
-    string DownloadUrl,
-    IReadOnlyList<string> RequiredPaths);

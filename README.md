@@ -23,10 +23,9 @@ The launcher can:
 - Organize/Reorder/Rename Managed Versions in the UI, and Launch or Switch between Versions.
 - Save Steam Launch Options Separately for each Version.
 - Launch using Steam Directly or using Steam AppID for Faster Launching.
-- Supports Launching with the Subnautica Speedrunning Mod.
 - Save Subnautica In-Game Settings and Automatically or Manually Copy into Versions for Settings Saving.
 - Install and Manage Launcher Plugins like Subnautica Speedrunning Reset Macros.
-- Detect and manage BepInEx, QModManager, and the Subnautica Speedrunning Mod separately for each installed version.
+- Detect and manage BepInEx, QModManager, and SNSRModLoader separately for each installed version.
 - Automatic Launcher and Plugins Updating.
 
 
@@ -108,7 +107,6 @@ To manage a Subnautica version that is already installed:
 
 The launcher only accepts recognized Subnautica builds and prevents the same folder from being added twice. The folder name `Subnautica` is reserved for Steam-compatible folder switching and cannot be used as a normal managed folder name.
 
-If the selected installation contains the supported Subnautica Speedrunning Mod layout, the launcher detects it automatically.
 
 ### Launching a Version
 
@@ -119,7 +117,6 @@ By default, the launcher:
 - starts `Subnautica.exe` directly from the selected folder
 - maintains `steam_appid.txt` with Subnautica's Steam AppID (`264710`)
 - applies that version's saved launch options
-- uses `Launch Mod.cmd` instead when an existing Subnautica Speedrunning Mod installation is detected
 
 If another managed Subnautica version is already running, `Launch` closes it before starting the selected version. When the selected version is already running, the button changes to `Close`.
 
@@ -162,26 +159,26 @@ Launch options apply to direct launches. They are not appended when `Force to La
 
 Press `Mods` on the Play page to open the native `Manage Mods` window. Use the `Installed Version` dropdown to inspect a managed Subnautica installation.
 
-The status identifies the installation as vanilla, BepInEx, QModManager, the Subnautica Speedrunning Mod, or an unknown/manual mod setup. Standard Subnautica folders are ignored; non-standard root folders and Doorstop marker files cause the version to be identified as modded.
+The status identifies the installation as vanilla, BepInEx, QModManager, SNSRModLoader, or a manual mod setup.
 
 ### Installed Mods
 
-The `Installed` view lists detected direct mods:
+The `Mods` view lists installed and available mods:
 
 - BepInEx plugins from `BepInEx/plugins`
 - legacy QMods from `QMods`, including name, author, version, and description from `mod.json` when available
-- the standalone Subnautica Speedrunning Mod
+- SNSRModLoader plugins from `Mods`, with names and versions read from their plugin metadata
 - unknown non-standard root folders that may contain manually installed mod files
 
 Use `Remove` to permanently remove an individual mod after confirmation. When BepInEx is installed, `Open Folder` opens `BepInEx/plugins` so compatible mods can be added manually.
 
 ### Mod Loaders
 
-The `Mod Loaders` view can install the stable Windows x64 BepInEx 5 package directly from the official BepInEx GitHub release. It can also install the complete Subnautica Speedrunning Mod package identified by the mod's official release manifest for the supported September 2018 build.
+The `Mod Loaders` view can install BepInEx 5 or SNSRModLoader. SNSRModLoader supports the September 2018, December 2021, March 2023, and October 2025 builds. The launcher checks the game's build files to determine compatibility.
 
 Existing QModManager installations are detected and can be inspected or removed, but the launcher does not install QModManager. Removing a loader asks for confirmation and removes that loader's runtime files and installed mods.
 
-The Subnautica Speedrunning Mod is standalone and must not be combined with BepInEx or QModManager. The launcher blocks conflicting installations. If conflicting files were added manually, the Mods window displays a warning and offers to remove the incompatible loader while preserving the speedrunning runtime.
+The new Subnautica Speedrunning Mod and Subnautica Optimization Mod are available for the September 2018 build with SNSRModLoader. Remove conflicting loaders before installing SNSRModLoader. Removing SNSRModLoader preserves the mod DLLs and `Mods/Settings`.
 
 Close Subnautica before installing or removing mods.
 
