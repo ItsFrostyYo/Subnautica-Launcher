@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <updates>
-  <update version="4.3.0.0" title="Mods and Version Registration Fixed" date="November 26, 2026 | Contributors (1) - ItsFrosti.">
+  <update version="4.3.1.0" title="Mods and Version Registration Fixed" date="November 26, 2026 | Contributors (1) - ItsFrosti.">
     <changelog>
-      <change>Updated Mods and added SNSRModLoader</change>
-      <change>Fixed Version Registration Issue which messed with Folder Name Changing, and Installing mods/loaders for specific versions</change>
+      <change>Updated SNSRModLoader Mods Slightly</change>
     </changelog>
     <files>
       <file path="Release/Data/IntegrityManifest.json" status="changed" />
@@ -13,6 +12,12 @@
       <file path="Release/README.md" status="changed" />
       <file path="Release/SubnauticaLauncher.exe" status="changed" />
     </files>
+  </update>
+  <update version="4.3.0.0" title="Mods and Version Registration Fixed" date="November 26, 2026 | Contributors (1) - ItsFrosti.">
+    <changelog>
+      <change>Updated Mods and added SNSRModLoader</change>
+      <change>Fixed Version Registration Issue which messed with Folder Name Changing, and Installing mods/loaders for specific versions</change>
+    </changelog>
   </update>
   <update version="4.2.3.0" title="Custom Launcher Icon" date="November 22, 2026 | Contributors (2) - Whotag, ItsFrosti.">
     <changelog>

@@ -10,21 +10,32 @@ internal static class SnsrModCatalog
     internal const string LoaderId = "snsr-mod-loader";
     internal const string LoaderAssembly = "Mods/Loader/SNSRModLoader.dll";
     internal const string ProxyHashFile = "Mods/Loader/installed-proxy.sha256";
-    internal const long September2018Manifest = 5196577974721678848;
+    private static readonly GameBuild September2018 = new(5196577974721678848, "September 2018");
+    private static readonly GameBuild December2021 = new(455616957047142657, "December 2021");
+    private static readonly GameBuild March2023 = new(3638894940716012854, "March 2023");
+    private static readonly GameBuild October2025 = new(4495119477327785570, "October 2025");
+    private static readonly GameBuild[] LoaderBuilds = [September2018, December2021, March2023, October2025];
 
-    internal sealed record Mod(string Id, string Name, string Author, string Description, string Repository, string Asset);
+    internal sealed record GameBuild(long ManifestId, string Name);
+    internal sealed record Mod(string Id, string Name, string Author, string Description, string Repository, string Asset,
+        IReadOnlyList<GameBuild> CompatibleBuilds)
+    {
+        internal bool SupportsBuild(long manifest) => CompatibleBuilds.Any(build => build.ManifestId == manifest);
+    }
     internal sealed record Metadata(string Id, string Name, string Version);
 
     internal static IReadOnlyList<Mod> Mods { get; } =
     [
         new("ItsFrosti.SpeedrunningMod", "Subnautica Speedrunning Mod", "ItsFrostiSR",
-            "Speedrunning Mod for Subnuatica built for the SNSRModLoader that Includes BetterRNG and Filtered Seeds for Practice and Any% BetterRNG Category, aswell as include Racing to compete versus friends.", "SubnauticaSpeedrunningMod", "SubnauticaSpeedrunningMod.dll"),
+            "Speedrunning Mod for Subnuatica built for the SNSRModLoader that Includes BetterRNG and Filtered Seeds for Practice and Any% BetterRNG Category, aswell as include Racing to compete versus friends.", "SubnauticaSpeedrunningMod", "SubnauticaSpeedrunningMod.dll",
+            [September2018]),
         new("ItsFrosti.OptimizationsMod", "Subnautica Optimization Mod", "ItsFrostiSR",
-            "Optimization Mod for Subnuatica built for the SNSRModLoader that Includes Saving Base Assets Loading to increase Load Times by at least 10 seconds.", "SubnauticaOptimizationMod", "SubnauticaOptimizationMod.dll")
+            "Optimization Mod for Subnuatica built for the SNSRModLoader that Includes Saving Base Assets Loading to increase Load Times by at least 10 seconds.", "SubnauticaOptimizationMod", "SubnauticaOptimizationMod.dll",
+            [September2018, December2021])
     ];
 
     internal static bool SupportsLoader(long manifest) =>
-        manifest is September2018Manifest or 455616957047142657 or 3638894940716012854 or 4495119477327785570;
+        LoaderBuilds.Any(build => build.ManifestId == manifest);
 
     internal static bool HasLoader(string root) =>
         File.Exists(Path.Combine(root, LoaderAssembly)) ||

@@ -59,14 +59,18 @@ public sealed class SubnauticaModService
             "Mod Loader for Subnautica 1, Versions September 2018, December 2021, March 2023 and October 2025, specifically built for speedrun mods and its leaderboard.", snsr, supported && !proxy && !conflict,
             supported ? "Remove the existing loader or proxy first." : "Requires September 2018, December 2021, March 2023 or October 2025."));
         bool workingLoader = snsr && !conflict && SnsrModCatalog.HasRuntime(root);
-        string modBlock = build != SnsrModCatalog.September2018Manifest ? "Requires the September 2018 build."
-            : !workingLoader ? "Requires a working SNSRModLoader installation." : "";
         var available = SnsrModCatalog.Mods
             .Where(_ => snsr)
             .Where(mod => !installed.Any(item => string.Equals(item.PluginId, mod.Id, StringComparison.OrdinalIgnoreCase)))
-            .Select(mod => new ModLoaderItem(mod.Id, mod.Name, mod.Author, "Latest", mod.Description, false,
-                modBlock.Length == 0 && !Exists(Path.Combine(root, "Mods", mod.Asset)),
-                modBlock.Length != 0 ? modBlock : "A file already uses this mod's DLL name.")).ToArray();
+            .Select(mod =>
+            {
+                string reason = !mod.SupportsBuild(build)
+                    ? $"Supported builds: {string.Join(", ", mod.CompatibleBuilds.Select(target => target.Name))}."
+                    : !workingLoader ? "Requires a working SNSRModLoader installation."
+                    : Exists(Path.Combine(root, "Mods", mod.Asset)) ? "A file already uses this mod's DLL name." : "";
+                return new ModLoaderItem(mod.Id, mod.Name, mod.Author, "Latest", mod.Description, false,
+                    reason.Length == 0, reason);
+            }).ToArray();
 
         bool unknown = doorstop || proxy || installed.Count != 0;
         var environment = snsr ? SubnauticaModEnvironment.SnsrModLoader : qmod ? SubnauticaModEnvironment.QModManager

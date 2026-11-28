@@ -178,7 +178,7 @@ The `Mod Loaders` view can install BepInEx 5 or SNSRModLoader. SNSRModLoader sup
 
 Existing QModManager installations are detected and can be inspected or removed, but the launcher does not install QModManager. Removing a loader asks for confirmation and removes that loader's runtime files and installed mods.
 
-The new Subnautica Speedrunning Mod and Subnautica Optimization Mod are available for the September 2018 build with SNSRModLoader. Remove conflicting loaders before installing SNSRModLoader. Removing SNSRModLoader preserves the mod DLLs and `Mods/Settings`.
+With SNSRModLoader installed, the Subnautica Speedrunning Mod is available for September 2018, and the Subnautica Optimization Mod is available for September 2018 and December 2021. Remove conflicting loaders before installing SNSRModLoader. Removing SNSRModLoader preserves the mod DLLs and `Mods/Settings`.
 
 Close Subnautica before installing or removing mods.
 
