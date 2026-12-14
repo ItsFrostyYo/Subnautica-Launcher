@@ -1,10 +1,10 @@
 {
-    "version":  "4.4.0.1",
+    "version":  "4.4.1.1",
     "files":  [
                   {
                       "path":  "Data/SNLUpdates.xml",
                       "size":  25999,
-                      "sha256":  "E9D1EC33FC48D7ECCA527878DF20CB94EEF2D5A512655C8D1ACB672C2DB081AA"
+                      "sha256":  "086710168688DCD4BFD72A738EEDC77844E9BD54DED45E64B558927F0B72DDF3"
                   },
                   {
                       "path":  "Data/SNLUUpdates.xml",
@@ -289,7 +289,7 @@
                   {
                       "path":  "Dependencies/SubnauticaLauncher.ImGuiHost.exe",
                       "size":  985600,
-                      "sha256":  "01B9FDB30D9A3D248F34CBC53F12CF42837C491098D04DEA833220E6FEAED36C"
+                      "sha256":  "7DA951C99AFE2B1EA54DAB66F7E217F9DA4C88C162E6020B4DC2DE8A80F81127"
                   },
                   {
                       "path":  "Dependencies/System.Buffers.dll",
@@ -368,13 +368,13 @@
                   },
                   {
                       "path":  "SNLUpdater.exe",
-                      "size":  71726649,
-                      "sha256":  "8F72048BF9C7CB31C76DA4381271B0FB6EA0D8DFD2265C312F9E1158FBCEF261"
+                      "size":  71726641,
+                      "sha256":  "ECF75E9EE8ED55D741697D99BD57E61B760C35AF7A9E6710140B4C3D241D27D0"
                   },
                   {
                       "path":  "SubnauticaLauncher.exe",
                       "size":  101289114,
-                      "sha256":  "032FB59335DB0E22C7E326ECC602932994C98AA6575FCF958D163527A3CEF4C6"
+                      "sha256":  "855B3482AF62DC121DA70359A832DAE3EF99BA682444BFE8B0CBFE42523B7C3C"
                   }
               ]
 }
