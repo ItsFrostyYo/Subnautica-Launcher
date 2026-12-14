@@ -15,9 +15,9 @@ using System.Windows;
 [assembly: AssemblyCulture("")]
 
 // Version Information
-[assembly: AssemblyVersion("4.4.1.1")]
-[assembly: AssemblyFileVersion("4.4.1.1")]
-[assembly: AssemblyInformationalVersion("4.4.1")]
+[assembly: AssemblyVersion("4.4.2.0")]
+[assembly: AssemblyFileVersion("4.4.2.0")]
+[assembly: AssemblyInformationalVersion("4.4.2")]
 
 
 // COM Interoperability

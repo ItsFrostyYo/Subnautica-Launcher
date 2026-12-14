@@ -186,6 +186,7 @@ public partial class MainWindow : Window
         }
 
         UpdateProgressWindow? progressWindow = null;
+        string? pendingPayload = null;
         try
         {
             Version currentVersion = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0, 0, 0);
@@ -212,13 +213,14 @@ public partial class MainWindow : Window
                     "Launcher update required",
                     $"Updating v{result.InstalledVersion} to v{result.ManifestVersion}...",
                     8));
-                string updateUpdaterPath = await _updaterUpdateService.EnsureLatestAsync(progress);
-                string updatePayloadDirectory = await _updateService.DownloadLauncherAsync(latestRelease, progress);
+                pendingPayload = await _updateService.DownloadLauncherAsync(latestRelease, progress);
+                var expectedUpdater = await LauncherIntegrityService.ReadStagedUpdaterRequirementAsync(pendingPayload, latestRelease.Version);
+                string updateUpdaterPath = await _updaterUpdateService.EnsureLatestAsync(expectedUpdater, progress);
                 progressWindow.Apply(new LauncherUpdateProgress(
                     "Handing off to SNLUpdater...",
                     "The launcher will close, update, and reopen automatically.",
                     100));
-                _updateService.StartUpdater(updatePayloadDirectory, latestRelease.Version, updateUpdaterPath);
+                _updateService.StartUpdater(pendingPayload, latestRelease.Version, updateUpdaterPath);
                 _updateHandoffStarted = true;
                 Close();
                 return;
@@ -248,12 +250,12 @@ public partial class MainWindow : Window
                 issueSummary,
                 62));
 
-            bool updaterNeedsRepair = result.Issues.Any(issue =>
-                string.Equals(issue.Path.Replace('\\', '/'), "SNLUpdater.exe", StringComparison.OrdinalIgnoreCase));
-            string updaterPath = await _updaterUpdateService.EnsureLatestAsync(progress, forceDownload: updaterNeedsRepair);
             LauncherIntegrityIssue[] payloadIssues = result.Issues
                 .Where(issue => !string.Equals(issue.Path.Replace('\\', '/'), "SNLUpdater.exe", StringComparison.OrdinalIgnoreCase))
                 .ToArray();
+            if (payloadIssues.Length > 0)
+                pendingPayload = await _updateService.DownloadRepairAsync(repairRelease, payloadIssues, progress);
+            string updaterPath = await _updaterUpdateService.EnsureLatestAsync(result.Updater, progress);
             if (payloadIssues.Length == 0)
             {
                 LauncherIntegrityResult repaired = await _integrityService.VerifyAsync(progress);
@@ -266,12 +268,11 @@ public partial class MainWindow : Window
                 return;
             }
 
-            string payloadDirectory = await _updateService.DownloadRepairAsync(repairRelease, payloadIssues, progress);
             progressWindow.Apply(new LauncherUpdateProgress(
                 "Handing off to SNLUpdater...",
                 "The launcher will close, replace only the damaged files, and reopen automatically.",
                 100));
-            _updateService.StartUpdater(payloadDirectory, repairRelease.Version, updaterPath, isRepair: true);
+            _updateService.StartUpdater(pendingPayload!, repairRelease.Version, updaterPath, isRepair: true);
             _updateHandoffStarted = true;
             Close();
         }
@@ -290,6 +291,7 @@ public partial class MainWindow : Window
         {
             if (!_updateHandoffStarted)
             {
+                DiscardUpdatePayload(pendingPayload);
                 try { progressWindow?.Close(); } catch { }
                 if (IsLoaded) IsEnabled = true;
             }
@@ -943,6 +945,7 @@ public partial class MainWindow : Window
     {
         if (IsAnySubnauticaRunning() || !await _updateCheckGate.WaitAsync(0)) return;
         UpdateProgressWindow? progressWindow = null;
+        string? pendingPayload = null;
         bool updateAccepted = false;
         try
         {
@@ -960,16 +963,13 @@ public partial class MainWindow : Window
                     progressWindow.Show();
                     IsEnabled = false;
                     var progress = new Progress<LauncherUpdateProgress>(progressWindow.Apply);
-                    string updaterPath = await _updaterUpdateService.EnsureLatestAsync(progress);
+                    pendingPayload = await _updateService.DownloadLauncherAsync(update, progress);
                     if (IsAnySubnauticaRunning()) return;
-                    string payloadDirectory = await _updateService.DownloadLauncherAsync(update, progress);
-                    if (IsAnySubnauticaRunning())
-                    {
-                        try { Directory.Delete(payloadDirectory, recursive: true); } catch { }
-                        return;
-                    }
+                    var expectedUpdater = await LauncherIntegrityService.ReadStagedUpdaterRequirementAsync(pendingPayload, update.Version);
+                    string updaterPath = await _updaterUpdateService.EnsureLatestAsync(expectedUpdater, progress);
+                    if (IsAnySubnauticaRunning()) return;
                     progressWindow.Apply(new LauncherUpdateProgress("Handing off to SNLUpdater...", "The launcher will close and reopen automatically.", 100));
-                    _updateService.StartUpdater(payloadDirectory, update.Version, updaterPath);
+                    _updateService.StartUpdater(pendingPayload, update.Version, updaterPath);
                     _updateHandoffStarted = true;
                     Close();
                     return;
@@ -1000,11 +1000,20 @@ public partial class MainWindow : Window
         {
             if (!_updateHandoffStarted)
             {
+                DiscardUpdatePayload(pendingPayload);
                 try { progressWindow?.Close(); } catch { }
                 if (IsLoaded) IsEnabled = true;
             }
             _updateCheckGate.Release();
         }
+    }
+
+    private static void DiscardUpdatePayload(string? directory)
+    {
+        if (directory is null) return;
+        try { Directory.Delete(directory, recursive: true); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     private static bool IsAnySubnauticaRunning()

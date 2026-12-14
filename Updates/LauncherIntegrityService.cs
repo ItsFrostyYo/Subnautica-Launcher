@@ -12,11 +12,13 @@ using System.Threading.Tasks;
 namespace SubnauticaLauncher.Updates;
 
 public sealed record LauncherIntegrityIssue(string Path, string Reason);
+public sealed record UpdaterIntegrityRequirement(long Size, string Sha256);
 
 public sealed record LauncherIntegrityResult(
     Version InstalledVersion,
     Version ManifestVersion,
-    IReadOnlyList<LauncherIntegrityIssue> Issues)
+    IReadOnlyList<LauncherIntegrityIssue> Issues,
+    UpdaterIntegrityRequirement Updater)
 {
     public bool RequiresUpdate => InstalledVersion < ManifestVersion;
     public bool IsValid => InstalledVersion == ManifestVersion && Issues.Count == 0;
@@ -38,13 +40,11 @@ public sealed class LauncherIntegrityService
             null));
 
         byte[] manifestBytes = await HttpClient.GetByteArrayAsync(ManifestUri, cancellationToken);
-        IntegrityManifest manifest = JsonSerializer.Deserialize<IntegrityManifest>(manifestBytes, new JsonSerializerOptions
-        {
-            PropertyNameCaseInsensitive = true
-        }) ?? throw new InvalidDataException("The launcher integrity manifest is invalid.");
+        IntegrityManifest manifest = ParseManifest(manifestBytes);
 
         if (!Version.TryParse(manifest.Version, out Version? version) || manifest.Files.Count == 0)
             throw new InvalidDataException("The launcher integrity manifest is incomplete.");
+        UpdaterIntegrityRequirement updater = GetUpdaterRequirement(manifest);
 
         Version installedVersion = Assembly.GetEntryAssembly()?.GetName().Version
             ?? Assembly.GetExecutingAssembly().GetName().Version
@@ -55,7 +55,7 @@ public sealed class LauncherIntegrityService
                 "Launcher update required",
                 $"Installed: v{installedVersion}. Current release: v{version}.",
                 5));
-            return new LauncherIntegrityResult(installedVersion, version, []);
+            return new LauncherIntegrityResult(installedVersion, version, [], updater);
         }
 
         if (installedVersion > version)
@@ -118,7 +118,30 @@ public sealed class LauncherIntegrityService
                 : $"Found {issues.Count} missing or damaged launcher file{(issues.Count == 1 ? string.Empty : "s")}.",
             60));
 
-        return new LauncherIntegrityResult(installedVersion, version, issues);
+        return new LauncherIntegrityResult(installedVersion, version, issues, updater);
+    }
+
+    public static async Task<UpdaterIntegrityRequirement> ReadStagedUpdaterRequirementAsync(
+        string payloadDirectory, Version expectedVersion, CancellationToken cancellationToken = default)
+    {
+        string path = Path.Combine(payloadDirectory, "Data", ManifestFileName);
+        IntegrityManifest manifest = ParseManifest(await File.ReadAllBytesAsync(path, cancellationToken));
+        if (!Version.TryParse(manifest.Version, out var version) || version != expectedVersion)
+            throw new InvalidDataException($"The downloaded integrity manifest does not match launcher v{expectedVersion}. Try again after the release files synchronize.");
+        return GetUpdaterRequirement(manifest);
+    }
+
+    private static IntegrityManifest ParseManifest(byte[] bytes) =>
+        JsonSerializer.Deserialize<IntegrityManifest>(bytes, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+        ?? throw new InvalidDataException("The launcher integrity manifest is invalid.");
+
+    private static UpdaterIntegrityRequirement GetUpdaterRequirement(IntegrityManifest manifest)
+    {
+        var entries = manifest.Files.Where(file => string.Equals(file.Path, "SNLUpdater.exe", StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (entries.Length != 1 || entries[0].Size <= 0 ||
+            entries[0].Sha256 is not { Length: 64 } checksum || !checksum.All(Uri.IsHexDigit))
+            throw new InvalidDataException("The launcher integrity manifest does not contain a valid SNLUpdater.exe entry.");
+        return new UpdaterIntegrityRequirement(entries[0].Size, checksum);
     }
 
     private sealed class IntegrityManifest

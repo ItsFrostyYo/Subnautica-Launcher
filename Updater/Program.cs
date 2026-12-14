@@ -276,7 +276,11 @@ internal static class Program
         }) ?? throw new InvalidDataException("The installed integrity manifest is invalid.");
         if (!Version.TryParse(manifest.Version, out Version? manifestVersion) || manifest.Files.Count == 0)
             throw new InvalidDataException("The installed integrity manifest is incomplete.");
-        if (Version.TryParse(requestedVersion, out Version? expectedVersion) && manifestVersion != expectedVersion)
+        // Earlier launchers passed only the first three components to --version.
+        if (Version.TryParse(requestedVersion, out Version? expectedVersion) &&
+            (expectedVersion.Revision < 0
+                ? manifestVersion.ToString(3) != expectedVersion.ToString(3)
+                : manifestVersion != expectedVersion))
             throw new InvalidDataException($"The installed integrity manifest is for v{manifestVersion}, not the requested v{expectedVersion}.");
 
         string root = Path.GetFullPath(targetDirectory).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
@@ -291,7 +295,7 @@ internal static class Program
 
             var info = new FileInfo(fullPath);
             if (info.Length != expected.Size)
-                throw new InvalidDataException($"A launcher file still has the wrong size after repair: {expected.Path}");
+                throw new InvalidDataException($"A launcher file has the wrong size after applying the update: {expected.Path} (expected {expected.Size} bytes, found {info.Length}).");
             using FileStream stream = new(fullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             string actualHash = Convert.ToHexString(SHA256.HashData(stream));
             if (!string.Equals(actualHash, expected.Sha256, StringComparison.OrdinalIgnoreCase))
