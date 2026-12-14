@@ -19,7 +19,7 @@ public static class ImGuiModsWindow
     public static async Task ShowAsync(LauncherVersionStore store, LauncherVersion? initialVersion, IntPtr ownerHandle)
     {
         LauncherVersion[] versions = store.Load()
-            .Where(version => Directory.Exists(version.GameFolder) && File.Exists(Path.Combine(version.GameFolder, "Subnautica.exe")))
+            .Where(LauncherVersionStore.IsAvailable)
             .ToArray();
         if (versions.Length == 0)
         {
@@ -114,8 +114,13 @@ public static class ImGuiModsWindow
                     if (command == "MOD_SELECT" && values.Length == 2)
                     {
                         string selectedPath = Decode(values[1]);
-                        currentVersion = versions.FirstOrDefault(version => string.Equals(version.GameFolder, selectedPath, StringComparison.OrdinalIgnoreCase)) ?? currentVersion;
+                        var selectedVersion = versions.FirstOrDefault(version => string.Equals(version.GameFolder, selectedPath, StringComparison.OrdinalIgnoreCase));
+                        if (selectedVersion is null || !LauncherVersionStore.IsAvailable(selectedVersion))
+                            throw new InvalidOperationException("The game folder has moved. Reopen Manage Mods to use its current path.");
+                        currentVersion = selectedVersion;
                     }
+                    else if (!LauncherVersionStore.IsAvailable(currentVersion))
+                        throw new InvalidOperationException("The game folder has moved. Reopen Manage Mods to use its current path.");
                     else if (command == "MOD_OPEN_FOLDER")
                     {
                         SubnauticaModService.OpenBepInExPluginsFolder(currentSnapshot.BepInExPluginsFolder);

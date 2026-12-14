@@ -105,7 +105,7 @@ To manage a Subnautica version that is already installed:
 6. Confirm the display name and managed folder name.
 7. Press `Add Version`.
 
-The launcher only accepts recognized Subnautica builds and prevents the same folder from being added twice. The folder name `Subnautica` is reserved for Steam-compatible folder switching and cannot be used as a normal managed folder name.
+The launcher only accepts recognized Subnautica builds and prevents the same folder from being added twice. Each registered installation has a `Version.info` file that stores its build identity and settings and moves with the game folder. Existing registrations are migrated when the launcher can match them to their game files. The folder name `Subnautica` is reserved for Steam-compatible folder switching and cannot be used as a normal managed folder name.
 
 
 ### Launching a Version
@@ -178,7 +178,7 @@ The `Mod Loaders` view can install BepInEx 5 or SNSRModLoader. SNSRModLoader sup
 
 Existing QModManager installations are detected and can be inspected or removed, but the launcher does not install QModManager. Removing a loader asks for confirmation and removes that loader's runtime files and installed mods.
 
-With SNSRModLoader installed, the Subnautica Speedrunning Mod is available for September 2018, and the Subnautica Optimization Mod is available for September 2018 and December 2021. Remove conflicting loaders before installing SNSRModLoader. Removing SNSRModLoader preserves the mod DLLs and `Mods/Settings`.
+With SNSRModLoader installed, the launcher shows only mods that support the selected build. Racing and BetterRNG and Speedrun Randomizer support September 2018. Optimizations supports September 2018 and December 2021, and Seeded Mod supports September 2018 and October 2025. The launcher verifies each download against its published manifest. Removing SNSRModLoader deletes `winhttp.dll` and the entire `Mods` folder, including mod settings, after confirmation.
 
 Close Subnautica before installing or removing mods.
 

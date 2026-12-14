@@ -19,51 +19,155 @@ public sealed class LauncherVersionStore
     {
         var recovered = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         recoveredPaths = recovered;
+        List<LauncherVersion> versions;
         try
         {
-            if (!File.Exists(FilePath))
-                return [];
-
-            var versions = JsonSerializer.Deserialize<List<LauncherVersion>>(File.ReadAllText(FilePath), JsonOptions) ?? [];
-            var claimed = versions.Where(item => !string.IsNullOrWhiteSpace(item.GameFolder))
-                .Select(item => item.GameFolder).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            foreach (LauncherVersion version in versions)
-            {
-                string original = version.GameFolder;
-                if (!VersionEntryValidator.IsValidFolderName(version.FolderName, out _) ||
-                    string.IsNullOrWhiteSpace(original) || !Path.IsPathFullyQualified(original) ||
-                    File.Exists(Path.Combine(original, "Subnautica.exe"))) continue;
-
-                string? parent = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(original));
-                if (parent is null) continue;
-                string candidate = Path.Combine(parent, version.FolderName);
-                if (claimed.Contains(candidate) || !File.Exists(Path.Combine(candidate, "Subnautica.exe")) ||
-                    !SubnauticaBuildIdentityResolver.TryDetect(candidate, out var build, out _) ||
-                    !MatchesSavedBuild(version.OriginalVersionId, build!.Id)) continue;
-
-                claimed.Add(candidate);
-                recovered[original] = candidate;
-                version.GameFolder = candidate;
-            }
-            return versions;
+            if (!File.Exists(FilePath)) return [];
+            versions = JsonSerializer.Deserialize<List<LauncherVersion>>(File.ReadAllText(FilePath), JsonOptions) ?? [];
         }
-        catch
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
         {
             return [];
         }
+
+        var reservedPaths = versions.Select(version => version.GameFolder).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var legacyVersions = versions.Where(version => version.InstallationId == Guid.Empty).ToArray();
+        var claimed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var folders = new Dictionary<string, LauncherVersion?>(StringComparer.OrdinalIgnoreCase);
+        LauncherVersion? ReadFolder(string path)
+        {
+            if (!folders.TryGetValue(path, out var info))
+                folders[path] = info = ReadInstallation(path);
+            return info;
+        }
+
+        bool changed = false;
+        for (int index = 0; index < versions.Count; index++)
+        {
+            LauncherVersion saved = versions[index];
+            string original = saved.GameFolder;
+            if (string.IsNullOrWhiteSpace(original) || !Path.IsPathFullyQualified(original)) continue;
+            string? parent = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(original));
+            if (parent is null) continue;
+
+            LauncherVersion? current;
+            if (saved.InstallationId != Guid.Empty)
+            {
+                current = ReadFolder(original);
+                if (current?.InstallationId != saved.InstallationId)
+                {
+                    // The previous path may now contain another managed version after a Steam swap.
+                    current = FindMovedInstallation(parent, saved.InstallationId, ReadFolder);
+                }
+            }
+            else
+            {
+                int buildRegistrations = legacyVersions.Count(item =>
+                    InstalledVersionInfo.ResolveDownload(item.OriginalVersionId)?.ManifestId ==
+                    InstalledVersionInfo.ResolveDownload(saved.OriginalVersionId)?.ManifestId &&
+                    string.Equals(Path.GetDirectoryName(item.GameFolder), parent, StringComparison.OrdinalIgnoreCase));
+                current = MigrateVersion(saved, parent, reservedPaths, claimed, ReadFolder, buildRegistrations == 1);
+            }
+
+            if (current is null || !claimed.Add(current.GameFolder)) continue;
+            try { InstalledVersionInfo.RemoveObsoleteModdedField(current.GameFolder); }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                System.Diagnostics.Trace.TraceWarning(exception.Message);
+            }
+            versions[index] = current;
+            if (!string.Equals(original, current.GameFolder, StringComparison.OrdinalIgnoreCase))
+                recovered[original] = current.GameFolder;
+            changed |= saved.InstallationId != current.InstallationId ||
+                !string.Equals(original, current.GameFolder, StringComparison.Ordinal);
+        }
+
+        if (changed)
+        {
+            try { SaveAll(versions); }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // The marker travels with the game. Discovery can recover again on the next load.
+                System.Diagnostics.Trace.TraceWarning(exception.Message);
+            }
+        }
+        return versions;
     }
 
-    private static bool MatchesSavedBuild(string saved, string detected)
+    private static LauncherVersion? ReadInstallation(string folder)
     {
-        string canonical = saved switch
+        if (!File.Exists(Path.Combine(folder, "Subnautica.exe"))) return null;
+        try { return InstalledVersionInfo.Read(folder); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            "Subnautica_Sep2018" => "Subnautica_30Sep2018",
-            "Subnautica_Dec2021" => "Subnautica_7Dec2021",
-            "Subnautica_Mar2023" => "Subnautica_7Mar2023",
-            "Subnautica_Oct2025" => "Subnautica_3Oct2025",
-            _ => saved
-        };
-        return string.Equals(canonical, detected, StringComparison.OrdinalIgnoreCase);
+            return null;
+        }
+    }
+
+    private static LauncherVersion? FindMovedInstallation(string parent, Guid id, Func<string, LauncherVersion?> read)
+    {
+        try
+        {
+            var matches = Directory.EnumerateDirectories(parent)
+                .Where(folder => File.Exists(Path.Combine(folder, InstalledVersionInfo.FileName)))
+                .Select(read).Where(info => info?.InstallationId == id).Take(2).ToArray();
+            return matches.Length == 1 ? matches[0] : null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static LauncherVersion? MigrateVersion(LauncherVersion saved, string parent, HashSet<string> reserved,
+        HashSet<string> claimed, Func<string, LauncherVersion?> read, bool uniqueLegacyBuild)
+    {
+        var expected = InstalledVersionInfo.ResolveDownload(saved.OriginalVersionId);
+        string? home = VersionEntryValidator.IsValidFolderName(saved.FolderName, out _)
+            ? Path.Combine(parent, saved.FolderName) : null;
+        string steamSlot = Path.Combine(parent, "Subnautica");
+        string[] candidates = string.Equals(saved.GameFolder, steamSlot, StringComparison.OrdinalIgnoreCase)
+            ? [home ?? saved.GameFolder, saved.GameFolder]
+            : [saved.GameFolder, home ?? saved.GameFolder, steamSlot];
+
+        foreach (string folder in candidates.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            bool original = string.Equals(folder, saved.GameFolder, StringComparison.OrdinalIgnoreCase);
+            if (claimed.Contains(folder) || (!original && reserved.Contains(folder)) ||
+                !File.Exists(Path.Combine(folder, "Subnautica.exe"))) continue;
+
+            var info = read(folder);
+            var build = info is null ? null : InstalledVersionInfo.ResolveDownload(info.OriginalVersionId);
+            if (build is null && SubnauticaBuildIdentityResolver.TryDetect(folder, out var detected, out _)) build = detected;
+            if (build is not null && expected is not null && build.ManifestId != expected.ManifestId) continue;
+            if (!original && (build is null || expected is null)) continue;
+            if (info is not null && (!original || string.Equals(folder, steamSlot, StringComparison.OrdinalIgnoreCase)) &&
+                !string.Equals(info.FolderName, saved.FolderName, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (!original && info is null && !uniqueLegacyBuild &&
+                string.Equals(folder, steamSlot, StringComparison.OrdinalIgnoreCase))
+                continue; // An unmarked Steam slot could be a separate installation of the same build.
+            if (build is null && File.Exists(Path.Combine(folder, InstalledVersionInfo.FileName))) continue;
+            build ??= expected;
+            if (build is null) continue;
+
+            var migrated = info ?? new LauncherVersion
+            {
+                GameFolder = folder, FolderName = saved.FolderName, DisplayName = saved.DisplayName,
+                IconName = saved.IconName, LaunchOptions = saved.LaunchOptions, OriginalVersionId = build.Id,
+                OriginalVersionDisplayName = build.DisplayName
+            };
+            try
+            {
+                if (migrated.InstallationId == Guid.Empty) InstalledVersionInfo.Save(migrated);
+                return migrated;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                System.Diagnostics.Trace.TraceWarning(exception.Message);
+            }
+        }
+        return null;
     }
 
     public bool TryAdd(LauncherVersion version, out string error)
@@ -112,11 +216,21 @@ public sealed class LauncherVersionStore
             return false;
         }
 
-        Directory.CreateDirectory(AppPaths.DataPath);
-        versions.Add(version);
-        string temporaryPath = FilePath + ".tmp";
-        File.WriteAllText(temporaryPath, JsonSerializer.Serialize(versions, JsonOptions));
-        File.Move(temporaryPath, FilePath, true);
+        try
+        {
+            var existingInfo = InstalledVersionInfo.Read(version.GameFolder);
+            if (existingInfo is not null && versions.Any(item => item.InstallationId != Guid.Empty &&
+                item.InstallationId == existingInfo.InstallationId))
+                throw new IOException("That Version.info already belongs to another registered installation.");
+            InstalledVersionInfo.Save(version);
+            versions.Add(version);
+            SaveAll(versions);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            error = exception.Message;
+            return false;
+        }
         error = string.Empty;
         return true;
     }
@@ -130,7 +244,7 @@ public sealed class LauncherVersionStore
     private bool TryUpdate(LauncherVersion original, LauncherVersion updated, bool renameFolder, out string error)
     {
         List<LauncherVersion> versions = Load().ToList();
-        int index = versions.FindIndex(item => string.Equals(item.GameFolder, original.GameFolder, StringComparison.OrdinalIgnoreCase));
+        int index = versions.FindIndex(item => SameInstallation(item, original));
         if (index < 0)
         {
             error = "The version could no longer be found in the launcher.";
@@ -157,8 +271,14 @@ public sealed class LauncherVersionStore
 
         string source = versions[index].GameFolder;
         string? movedTo = null;
+        LauncherVersion current = versions[index];
+        updated.InstallationId = current.InstallationId;
+        updated.OriginalVersionId = current.OriginalVersionId;
+        updated.OriginalVersionDisplayName = current.OriginalVersionDisplayName;
         try
         {
+            if (updated.InstallationId == Guid.Empty || ReadInstallation(source)?.InstallationId != updated.InstallationId)
+                throw new IOException("The selected installation's Version.info could not be found at its saved path.");
             if (renameFolder)
             {
                 if (!VersionEntryValidator.IsValidFolderName(updated.FolderName, out error)) return false;
@@ -195,6 +315,7 @@ public sealed class LauncherVersionStore
                 movedTo = updated.GameFolder;
             }
 
+            if (renameFolder) InstalledVersionInfo.Save(updated);
             versions[index] = updated;
             SaveAll(versions);
         }
@@ -209,11 +330,28 @@ public sealed class LauncherVersionStore
                     error += $"\nThe game folder is now at '{movedTo}'. The original name could not be restored: {rollback.Message}";
                 }
             }
+            if (renameFolder && ReadInstallation(source)?.InstallationId == current.InstallationId && current.InstallationId != Guid.Empty)
+            {
+                try { InstalledVersionInfo.Save(current); }
+                catch (Exception rollback) when (rollback is IOException or UnauthorizedAccessException)
+                {
+                    error += $"\nThe original Version.info could not be restored: {rollback.Message}";
+                }
+            }
             return false;
         }
         error = string.Empty;
         return true;
     }
+
+    internal static bool SameInstallation(LauncherVersion first, LauncherVersion second) =>
+        second.InstallationId != Guid.Empty ? first.InstallationId == second.InstallationId :
+        string.Equals(first.GameFolder, second.GameFolder, StringComparison.OrdinalIgnoreCase);
+
+    internal LauncherVersion? Find(LauncherVersion version) => Load().FirstOrDefault(item => SameInstallation(item, version));
+
+    internal static bool IsAvailable(LauncherVersion version) =>
+        version.InstallationId != Guid.Empty && ReadInstallation(version.GameFolder)?.InstallationId == version.InstallationId;
 
     private static void MoveFolder(string source, string destination)
     {
@@ -245,7 +383,7 @@ public sealed class LauncherVersionStore
     public bool TryRemove(LauncherVersion version, out string error)
     {
         List<LauncherVersion> versions = Load().ToList();
-        int removed = versions.RemoveAll(item => string.Equals(item.GameFolder, version.GameFolder, StringComparison.OrdinalIgnoreCase));
+        int removed = versions.RemoveAll(item => SameInstallation(item, version));
         if (removed == 0)
         {
             error = "The version could no longer be found in the launcher.";
@@ -260,7 +398,7 @@ public sealed class LauncherVersionStore
     public bool TryMove(LauncherVersion version, int offset, out string error)
     {
         List<LauncherVersion> versions = Load().ToList();
-        int currentIndex = versions.FindIndex(item => string.Equals(item.GameFolder, version.GameFolder, StringComparison.OrdinalIgnoreCase));
+        int currentIndex = versions.FindIndex(item => SameInstallation(item, version));
         int targetIndex = currentIndex + offset;
         if (currentIndex < 0 || targetIndex < 0 || targetIndex >= versions.Count)
         {

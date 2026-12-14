@@ -711,8 +711,13 @@ public partial class MainWindow : Window
 
     private string PrepareLaunchFolder(LauncherVersion version)
     {
-        if (!File.Exists(Path.Combine(version.GameFolder, "Subnautica.exe")))
-            throw new FileNotFoundException("The selected game folder no longer contains Subnautica.exe.", version.GameFolder);
+        var registered = _versionStore.Find(version);
+        if (registered is null || !LauncherVersionStore.IsAvailable(registered))
+            throw new FileNotFoundException("Could not locate the selected installation using its Version.info.", version.GameFolder);
+        version.GameFolder = registered.GameFolder;
+        version.InstallationId = registered.InstallationId;
+        version.FolderName = registered.FolderName;
+        version.LaunchOptions = registered.LaunchOptions;
 
         if (!_forceSteamLaunch)
         {
@@ -733,10 +738,17 @@ public partial class MainWindow : Window
 
         if (Directory.Exists(activePath))
         {
-            LauncherVersion? activeVersion = _versions.FirstOrDefault(item => PathsEqual(item.GameFolder, activePath));
+            LauncherVersion? activeEntry = _versionStore.Load().FirstOrDefault(item =>
+                PathsEqual(item.GameFolder, activePath) && LauncherVersionStore.IsAvailable(item));
+            LauncherVersion? activeVersion = activeEntry is null ? null :
+                _versions.FirstOrDefault(item => LauncherVersionStore.SameInstallation(item, activeEntry));
             if (activeVersion is null)
                 throw new InvalidOperationException("Steam's Subnautica folder is not managed by this launcher. Move or rename it before forcing a Steam launch.");
 
+            if (!VersionEntryValidator.IsValidFolderName(activeEntry!.FolderName, out string folderError))
+                throw new IOException(folderError);
+            activeVersion.GameFolder = activeEntry.GameFolder;
+            activeVersion.FolderName = activeEntry.FolderName;
             string restoredPath = Path.Combine(commonPath, activeVersion.FolderName);
             if (Directory.Exists(restoredPath))
                 throw new InvalidOperationException($"Cannot restore the active version because '{activeVersion.FolderName}' already exists.");
@@ -753,6 +765,7 @@ public partial class MainWindow : Window
     {
         LauncherVersion original = new()
         {
+            InstallationId = version.InstallationId,
             GameFolder = version.GameFolder,
             DisplayName = version.DisplayName,
             FolderName = version.FolderName,
@@ -763,6 +776,7 @@ public partial class MainWindow : Window
         };
         LauncherVersion updated = new()
         {
+            InstallationId = version.InstallationId,
             GameFolder = updatedFolder,
             DisplayName = version.DisplayName,
             FolderName = version.FolderName,

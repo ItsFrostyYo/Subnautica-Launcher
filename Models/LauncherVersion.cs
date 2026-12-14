@@ -7,6 +7,7 @@ public sealed class LauncherVersion : INotifyPropertyChanged
 {
     private bool _isSelected;
     private string _status = "Idle";
+    public Guid InstallationId { get; set; }
     public string DisplayName { get; set; } = string.Empty;
     public string FolderName { get; set; } = string.Empty;
     public string GameFolder { get; set; } = string.Empty;

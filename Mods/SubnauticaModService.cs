@@ -3,7 +3,10 @@ using System.IO;
 using System.IO.Compression;
 using System.Net.Http;
 using System.Text.Json;
+using System.Security.Cryptography;
+using System.Xml.Linq;
 using SubnauticaLauncher.Models;
+using SubnauticaLauncher.Services;
 using SubnauticaLauncher.Versions;
 
 namespace SubnauticaLauncher.Mods;
@@ -60,13 +63,11 @@ public sealed class SubnauticaModService
             supported ? "Remove the existing loader or proxy first." : "Requires September 2018, December 2021, March 2023 or October 2025."));
         bool workingLoader = snsr && !conflict && SnsrModCatalog.HasRuntime(root);
         var available = SnsrModCatalog.Mods
-            .Where(_ => snsr)
+            .Where(mod => snsr && mod.SupportsBuild(build))
             .Where(mod => !installed.Any(item => string.Equals(item.PluginId, mod.Id, StringComparison.OrdinalIgnoreCase)))
             .Select(mod =>
             {
-                string reason = !mod.SupportsBuild(build)
-                    ? $"Supported builds: {string.Join(", ", mod.CompatibleBuilds.Select(target => target.Name))}."
-                    : !workingLoader ? "Requires a working SNSRModLoader installation."
+                string reason = !workingLoader ? "Requires a working SNSRModLoader installation."
                     : Exists(Path.Combine(root, "Mods", mod.Asset)) ? "A file already uses this mod's DLL name." : "";
                 return new ModLoaderItem(mod.Id, mod.Name, mod.Author, "Latest", mod.Description, false,
                     reason.Length == 0, reason);
@@ -106,9 +107,8 @@ public sealed class SubnauticaModService
             if (mod is not null)
             {
                 string dll = Path.Combine(staging, mod.Asset);
-                await DownloadAsync(await GetAssetAsync(mod.Repository, name => name == mod.Asset, token).ConfigureAwait(false), dll, token).ConfigureAwait(false);
-                if (SnsrModCatalog.ReadMetadata(dll)?.Id != mod.Id)
-                    throw new InvalidDataException("The release DLL does not declare the expected SNSR plugin ID.");
+                await DownloadModAsync(mod, snapshot.GameFolder, dll, token).ConfigureAwait(false);
+                EnsureInstallTarget(version);
                 string modDirectory = Path.Combine(snapshot.GameFolder, "Mods");
                 CheckPathForLinks(modDirectory, snapshot.GameFolder);
                 CopyNewFiles(staging, modDirectory);
@@ -131,6 +131,7 @@ public sealed class SubnauticaModService
                 ValidateRequiredPaths(content, required, item.Name);
                 if (snsr && !SnsrModCatalog.HasRuntime(content))
                     throw new InvalidDataException("The release is missing loader files or has an invalid proxy checksum.");
+                EnsureInstallTarget(version);
                 CopyNewFiles(content, snapshot.GameFolder, snsr
                     ? path => path.Equals("winhttp.dll", StringComparison.OrdinalIgnoreCase) ||
                         path.StartsWith(@"Mods\Loader\", StringComparison.OrdinalIgnoreCase)
@@ -139,6 +140,49 @@ public sealed class SubnauticaModService
             progress?.Report($"{item.Name} installed.");
         }
         finally { TryDeleteDirectory(staging); }
+    }
+
+    private static void EnsureInstallTarget(LauncherVersion version)
+    {
+        if (!LauncherVersionStore.IsAvailable(version))
+            throw new IOException("The selected game's Version.info no longer matches this installation.");
+    }
+
+    private static async Task DownloadModAsync(SnsrModCatalog.Mod mod, string gameFolder, string destination, CancellationToken token)
+    {
+        XElement manifest = XElement.Parse(await Http.GetStringAsync(mod.ManifestUrl, token).ConfigureAwait(false));
+        if (!SubnauticaBuildIdentityResolver.TryDetect(gameFolder, out var build, out _))
+            throw new InvalidOperationException("Could not identify the selected game's build.");
+        var target = mod.CompatibleBuilds.FirstOrDefault(candidate => candidate.ManifestId == build!.ManifestId);
+        string loaderVersion = ReadAssemblyVersion(Path.Combine(gameFolder, SnsrModCatalog.LoaderAssembly));
+        if (manifest.Name != "modUpdate" || (string?)manifest.Attribute("schemaVersion") != "1" ||
+            (string?)manifest.Attribute("id") != mod.Id ||
+            !Version.TryParse((string?)manifest.Attribute("version"), out var packageVersion) ||
+            !Version.TryParse((string?)manifest.Attribute("minimumLoaderVersion"), out var minimumLoader))
+            throw new InvalidDataException("The mod release manifest is invalid.");
+        if (target is null || !manifest.Elements("target").Any(element => (string?)element.Attribute("version") ==
+                target.Name.Replace(" ", "", StringComparison.Ordinal)))
+            throw new InvalidOperationException("This release does not support the selected game build.");
+        if (!Version.TryParse(loaderVersion, out var installedLoader) || installedLoader < minimumLoader)
+            throw new InvalidOperationException($"{mod.Name} requires SNSRModLoader {minimumLoader} or later.");
+
+        string? checksum = (string?)manifest.Attribute("sha256");
+        if (checksum is null || checksum.Length != 64 || !checksum.All(Uri.IsHexDigit) ||
+            !Uri.TryCreate((string?)manifest.Attribute("url"), UriKind.Absolute, out var url) ||
+            url.Scheme != Uri.UriSchemeHttps || url.Host != "github.com" ||
+            !url.AbsolutePath.EndsWith("/" + mod.Asset, StringComparison.Ordinal))
+            throw new InvalidDataException("The mod release manifest does not contain a valid DLL download and checksum.");
+        await DownloadAsync(url.AbsoluteUri, destination, token).ConfigureAwait(false);
+        await using (var file = File.OpenRead(destination))
+        {
+            string hash = Convert.ToHexString(await SHA256.HashDataAsync(file, token).ConfigureAwait(false));
+            if (!string.Equals(hash, checksum, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("The mod download does not match the published checksum.");
+        }
+        var metadata = SnsrModCatalog.ReadMetadata(destination);
+        if (metadata?.Id != mod.Id || !Version.TryParse(metadata.Version, out var dllVersion) ||
+            dllVersion != packageVersion)
+            throw new InvalidDataException("The release DLL does not match its published plugin ID and version.");
     }
 
     private static async Task<string> GetAssetAsync(string repository, Func<string, bool> matches, CancellationToken token)
@@ -163,9 +207,8 @@ public sealed class SubnauticaModService
         string root = snapshot.GameFolder;
         switch (loaderId)
         {
-            case SnsrModCatalog.LoaderId when snapshot.HasSnsrModLoader:
-                if (SnsrModCatalog.OwnsProxy(root)) DeleteRelativeTargets(root, ["winhttp.dll"]);
-                DeleteRelativeTargets(root, [@"Mods\Loader"]);
+            case SnsrModCatalog.LoaderId when snapshot.HasSnsrModLoader && SnsrModCatalog.HasLoader(root):
+                RemoveSnsrLoader(root);
                 break;
             case QModManagerId when snapshot.HasQModManager:
                 DeleteRelativeTargets(root, ["QMods"]);
@@ -177,6 +220,23 @@ public sealed class SubnauticaModService
             default:
                 throw new InvalidOperationException("That mod loader is not installed.");
         }
+    }
+
+    private static void RemoveSnsrLoader(string root)
+    {
+        string mods = Path.Combine(root, "Mods");
+        string proxy = Path.Combine(root, "winhttp.dll");
+        CheckPathForLinks(mods, root);
+        CheckPathForLinks(proxy, root);
+
+        bool competingLoader = Directory.Exists(Path.Combine(root, "BepInEx")) ||
+            Directory.Exists(Path.Combine(root, "QMods")) ||
+            DoorstopFiles.Any(file => File.Exists(Path.Combine(root, file)));
+        // Older or damaged SNSR installs can have a missing or stale proxy checksum.
+        if (competingLoader && File.Exists(proxy) && !SnsrModCatalog.OwnsProxy(root))
+            throw new InvalidOperationException("Another mod loader may own winhttp.dll. Remove the conflicting loader first.");
+
+        DeleteRelativeTargets(root, ["winhttp.dll", "Mods"]);
     }
 
     public static void OpenBepInExPluginsFolder(string path)

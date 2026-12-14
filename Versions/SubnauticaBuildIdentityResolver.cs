@@ -16,6 +16,23 @@ public static class SubnauticaBuildIdentityResolver
         if (File.Exists(gameFolder))
             gameFolder = Path.GetDirectoryName(Path.GetFullPath(gameFolder)) ?? gameFolder;
 
+        if (File.Exists(Path.Combine(gameFolder, InstalledVersionInfo.FileName)))
+        {
+            try
+            {
+                var info = InstalledVersionInfo.Read(gameFolder);
+                definition = info is null ? null : InstalledVersionInfo.ResolveDownload(info.OriginalVersionId);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                error = $"Could not read Version.info: {exception.Message}";
+                return false;
+            }
+            if (definition is not null) return true;
+            error = "Version.info does not identify a supported Subnautica build.";
+            return false;
+        }
+
         foreach (string candidate in GetCandidateFiles(gameFolder))
         {
             if (!File.Exists(candidate))

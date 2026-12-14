@@ -1567,7 +1567,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
         if (mode == "mods" && ImGui::BeginPopupModal("Confirm Mod Removal", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
         {
             ImGui::TextWrapped("Remove %s?", pendingModName.c_str());
-            ImGui::TextUnformatted("This permanently removes its managed files from the selected game version.");
+            if (pendingModCommand == "MOD_REMOVE_LOADER" && pendingModId == "snsr-mod-loader")
+            {
+                ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 420.0f);
+                ImGui::TextWrapped("This permanently deletes winhttp.dll and the entire Mods folder, including installed mods and their settings.");
+                ImGui::PopTextWrapPos();
+            }
+            else
+                ImGui::TextUnformatted("This permanently removes its managed files from the selected game version.");
             ImGui::Dummy(ImVec2(0, 8));
             if (LauncherButton("Remove", ImVec2(110, 34)))
             {

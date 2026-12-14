@@ -163,7 +163,13 @@ public static class ImGuiAddVersionWindow
             {
                 try
                 {
-                    if (values[1] == "game") Directory.Delete(request.EditingVersion.GameFolder, true);
+                    if (values[1] == "game")
+                    {
+                        var current = store.Find(request.EditingVersion);
+                        if (current is null || !LauncherVersionStore.IsAvailable(current))
+                            throw new IOException("The game folder could not be verified for this installation.");
+                        Directory.Delete(current.GameFolder, true);
+                    }
                     if (store.TryRemove(request.EditingVersion, out string removeError)) onChanged(null);
                     else WpfMessageBox.Show(removeError, "Subnautica Launcher", MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
@@ -191,8 +197,6 @@ public static class ImGuiAddVersionWindow
                 WpfMessageBox.Show("That Subnautica version is already managed by this launcher.", "Subnautica Launcher", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
-            WriteBridgeLog("Build-time candidates: " + string.Join(" | ", SubnauticaBuildIdentityResolver.GetCandidateFiles(gameFolder)));
-
             if (!SubnauticaBuildIdentityResolver.TryDetect(gameFolder, out GameVersionDefinition? detected, out error))
             {
                 WriteBridgeLog("Detection failed: " + error);
@@ -202,12 +206,13 @@ public static class ImGuiAddVersionWindow
             }
 
             GameVersionDefinition identifiedVersion = detected ?? throw new InvalidOperationException("Version detection returned no result.");
+            LauncherVersion? info = InstalledVersionInfo.Read(gameFolder);
             await RunAsync(store, ownerHandle, onChanged, new HostRequest
             {
                 Mode = "existing",
                 Folder = gameFolder,
-                DisplayName = LauncherVersionNaming.BuildDisplayName(identifiedVersion.Id, identifiedVersion.DisplayName),
-                FolderName = BuildSuggestedFolderName(identifiedVersion.Id),
+                DisplayName = info?.DisplayName ?? LauncherVersionNaming.BuildDisplayName(identifiedVersion.Id, identifiedVersion.DisplayName),
+                FolderName = info?.FolderName ?? BuildSuggestedFolderName(identifiedVersion.Id),
                 VersionId = identifiedVersion.Id,
                 DetectedDisplayName = identifiedVersion.DisplayName
             });
@@ -230,13 +235,16 @@ public static class ImGuiAddVersionWindow
                 return;
             }
 
+            LauncherVersion? priorInfo = InstalledVersionInfo.Read(gameFolder);
             LauncherVersion version = new()
             {
                 GameFolder = gameFolder,
                 DisplayName = Decode(values[2]),
                 FolderName = Decode(values[3]),
                 OriginalVersionId = detected!.Id,
-                OriginalVersionDisplayName = detected.DisplayName
+                OriginalVersionDisplayName = detected.DisplayName,
+                LaunchOptions = priorInfo?.LaunchOptions ?? "",
+                IconName = priorInfo?.IconName ?? "Holefish.png"
             };
 
             if (!VersionEntryValidator.IsValidFolderName(version.FolderName, out string validationError))

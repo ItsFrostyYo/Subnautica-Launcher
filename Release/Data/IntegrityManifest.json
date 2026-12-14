@@ -1,10 +1,10 @@
 {
-    "version":  "4.3.1.0",
+    "version":  "4.4.0.1",
     "files":  [
                   {
                       "path":  "Data/SNLUpdates.xml",
-                      "size":  25597,
-                      "sha256":  "055A65FAF2520A3E9EB221BF14CBD3A54FEB89E457D9E52FE041B9E0F9D27E51"
+                      "size":  25999,
+                      "sha256":  "E9D1EC33FC48D7ECCA527878DF20CB94EEF2D5A512655C8D1ACB672C2DB081AA"
                   },
                   {
                       "path":  "Data/SNLUUpdates.xml",
@@ -289,7 +289,7 @@
                   {
                       "path":  "Dependencies/SubnauticaLauncher.ImGuiHost.exe",
                       "size":  985600,
-                      "sha256":  "296B8B91E36E70E4E533F4C5D3EE14A1B7B633B50A1CA8378C632CE0144BD872"
+                      "sha256":  "01B9FDB30D9A3D248F34CBC53F12CF42837C491098D04DEA833220E6FEAED36C"
                   },
                   {
                       "path":  "Dependencies/System.Buffers.dll",
@@ -363,18 +363,18 @@
                   },
                   {
                       "path":  "README.md",
-                      "size":  16515,
-                      "sha256":  "8ABB01709DA6B2E5E1BB7AC2A376E5BA7B8ACC6FE827F4F102CCAF04E039E433"
+                      "size":  16889,
+                      "sha256":  "8DA2F621DDA6D75D7EE0281EE730112D188554AEB9AE6B1CEAE2ABEFC28D4E30"
                   },
                   {
                       "path":  "SNLUpdater.exe",
-                      "size":  71726634,
-                      "sha256":  "1BF683ED304D7A5C904E15128848B66702D1CD5887B69D37B736E7D6D716AF0E"
+                      "size":  71726649,
+                      "sha256":  "8F72048BF9C7CB31C76DA4381271B0FB6EA0D8DFD2265C312F9E1158FBCEF261"
                   },
                   {
                       "path":  "SubnauticaLauncher.exe",
-                      "size":  101271194,
-                      "sha256":  "C58DCB972506AD192E91C259936B6E8E5E3C5D5F1D2B68DB9E66CBA2327D3F23"
+                      "size":  101289114,
+                      "sha256":  "032FB59335DB0E22C7E326ECC602932994C98AA6575FCF958D163527A3CEF4C6"
                   }
               ]
 }

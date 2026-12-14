@@ -17,7 +17,7 @@ internal static class SnsrModCatalog
     private static readonly GameBuild[] LoaderBuilds = [September2018, December2021, March2023, October2025];
 
     internal sealed record GameBuild(long ManifestId, string Name);
-    internal sealed record Mod(string Id, string Name, string Author, string Description, string Repository, string Asset,
+    internal sealed record Mod(string Id, string Name, string Author, string Description, string ManifestUrl, string Asset,
         IReadOnlyList<GameBuild> CompatibleBuilds)
     {
         internal bool SupportsBuild(long manifest) => CompatibleBuilds.Any(build => build.ManifestId == manifest);
@@ -26,12 +26,18 @@ internal static class SnsrModCatalog
 
     internal static IReadOnlyList<Mod> Mods { get; } =
     [
-        new("ItsFrosti.SpeedrunningMod", "Subnautica Speedrunning Mod", "ItsFrostiSR",
-            "Speedrunning Mod for Subnuatica built for the SNSRModLoader that Includes BetterRNG and Filtered Seeds for Practice and Any% BetterRNG Category, aswell as include Racing to compete versus friends.", "SubnauticaSpeedrunningMod", "SubnauticaSpeedrunningMod.dll",
+        new("ItsFrosti.OptimizationsMod", "Subnautica Optimizations Mod", "ItsFrostiSR",
+            "The Subnautica Optimizations Mod includes Base Asset Bundle Saving to improve load times and prevent QEP Quickdeath lag spikes.", "https://raw.githubusercontent.com/ItsFrostyYo/SubnauticaOptimizationMod/refs/heads/main/dist/mod-update.xml", "SubnauticaOptimizationMod.dll",
+            [September2018, December2021]),
+        new("ItsFrosti.SpeedrunningMod", "Racing and BetterRNG", "ItsFrostiSR",
+            "The Subnautica Speedrunning Mod gives you the ability to do 1v1 races vs friends, practice with filtered seeds, and use BetterRNG for the UCE leaderboard.", "https://raw.githubusercontent.com/ItsFrostyYo/SubnauticaSpeedrunningMod/refs/heads/main/dist/mod-update.xml", "SubnauticaSpeedrunningMod.dll",
             [September2018]),
-        new("ItsFrosti.OptimizationsMod", "Subnautica Optimization Mod", "ItsFrostiSR",
-            "Optimization Mod for Subnuatica built for the SNSRModLoader that Includes Saving Base Assets Loading to increase Load Times by at least 10 seconds.", "SubnauticaOptimizationMod", "SubnauticaOptimizationMod.dll",
-            [September2018, December2021])
+        new("ItsFrosti.SpeedrunRandomizer", "Speedrun Randomizer Mod", "ItsFrostiSR",
+            "The Subnautica Speedrunning Randomzier is a Randomization Mod for the 2018 Version allowing you to speedrun it and has multiple features.", "https://raw.githubusercontent.com/ItsFrostyYo/SubnauticaSpeedrunRandomizer/main/dist/mod-update.xml", "SubnauticaSpeedrunRandomizer.dll",
+            [September2018]),
+        new("ItsFrosti.SeededMod", "Seeded Mod", "ItsFrostiSR",
+            "The Subnautica Seeded Mod changes the game from using Unity Random to be Seed Based for Set Seeds, Random Seeds and using a Filter.", "https://raw.githubusercontent.com/ItsFrostyYo/SubnauticaSeededMod/refs/heads/main/dist/mod-update.xml", "SubnauticaSeededMod.dll",
+            [September2018, October2025])
     ];
 
     internal static bool SupportsLoader(long manifest) =>
